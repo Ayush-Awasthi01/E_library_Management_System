@@ -6,10 +6,10 @@ import pytest
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
-from app import create_app
 from dao.db import connect
 from dao.user_dao import hash_password
 from init_db import migrate, seed
+from library import create_app
 
 
 @pytest.fixture(scope="session")

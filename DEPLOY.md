@@ -33,8 +33,10 @@ In Render, open the web service connected to this repository. Keep automatic dep
 | Branch | The reviewed branch or the branch it was merged into |
 | Runtime | Python 3.13 via `.python-version`. Check for an old `PYTHON_VERSION` override |
 | Build command | `pip install -r requirements.txt` |
-| Start command | `python init_db.py && gunicorn 'app:create_app()' --bind 0.0.0.0:$PORT --workers 2 --threads 3 --timeout 60` |
+| Start command | `python init_db.py && gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 3 --timeout 60` |
 | Health check path | `/livez` |
+
+If an existing Render service already runs `gunicorn app:app`, keep that command and set `LIBRARY_INIT_ON_START=1`. Each worker checks for pending migrations at startup using the database advisory lock. Omit this flag when the start command already runs `python init_db.py`.
 
 Add these environment variables privately in the Render dashboard.
 

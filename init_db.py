@@ -62,7 +62,7 @@ def bootstrap(conn, username, password):
         set_password(conn, username, password, admin=True)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument(
@@ -70,7 +70,7 @@ def main():
     )
     actions.add_argument("--reset", metavar="USERNAME", help="Reset an existing library account")
     parser.add_argument("--seed", action="store_true", help="Add sample catalog entries")
-    options = parser.parse_args()
+    options = parser.parse_args(argv)
     url = settings()["DATABASE_URL"]
     if not url:
         sys.exit("Set DATABASE_URL in .env or your service environment first.")

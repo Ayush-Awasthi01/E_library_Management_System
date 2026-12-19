@@ -6,11 +6,11 @@ from threading import Barrier
 import pytest
 from PIL import Image
 
-from app import create_app
 from dao.db import connect
 from dao.transaction_dao import circulation
 from dao.user_dao import check_password, set_password
 from init_db import bootstrap, migrate, seed
+from library import create_app
 
 
 def test_catalog_api(app, conn):
