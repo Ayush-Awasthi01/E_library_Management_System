@@ -10,7 +10,7 @@ import psycopg
 
 from config import ROOT, settings
 from dao.db import connect
-from dao.user_dao import set_password
+from dao.user_dao import set_password, set_password_hash
 
 
 def migrate(conn):
@@ -46,7 +46,7 @@ def seed(conn):
             )
 
 
-def bootstrap(conn, username, password):
+def bootstrap(conn, username, password=None, *, verifier=None):
     # Never replace an existing bcrypt login when the service restarts.
     with conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(281073)")
@@ -59,7 +59,10 @@ def bootstrap(conn, username, password):
             and not re.fullmatch(r"[a-fA-F0-9]{64}", existing["password"])
         ):
             return
-        set_password(conn, username, password, admin=True)
+        if verifier:
+            set_password_hash(conn, username, verifier, admin=True)
+        else:
+            set_password(conn, username, password, admin=True)
 
 
 def main(argv=None):
@@ -85,8 +88,13 @@ def main(argv=None):
                     conn, options.admin or options.reset, password, admin=bool(options.admin)
                 )
                 print("Password saved. Previous sessions are invalid.")
-            elif os.getenv("ADMIN_PASSWORD"):
-                bootstrap(conn, os.getenv("ADMIN_USERNAME", "admin"), os.environ["ADMIN_PASSWORD"])
+            elif os.getenv("ADMIN_BCRYPT") or os.getenv("ADMIN_PASSWORD"):
+                bootstrap(
+                    conn,
+                    os.getenv("ADMIN_USERNAME", "admin"),
+                    os.getenv("ADMIN_PASSWORD"),
+                    verifier=os.getenv("ADMIN_BCRYPT"),
+                )
             if options.seed or os.getenv("SEED_BOOKS") == "1":
                 seed(conn)
         print("Library schema is up to date.")

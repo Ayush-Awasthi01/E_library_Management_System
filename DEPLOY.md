@@ -45,14 +45,17 @@ Add these environment variables privately in the Render dashboard.
 | `DATABASE_URL` | Neon connection string, including TLS options. Replace the expired Render URL |
 | `SECRET_KEY` | A new random secret of at least 32 characters. Keep it stable across restarts |
 | `ADMIN_USERNAME` | Optional. Defaults to `admin` |
-| `ADMIN_PASSWORD` | A fresh unique library password of at least 10 characters and at most 72 bytes. Use only for the first deploy or an old SHA-256 admin |
+| `ADMIN_BCRYPT` | Preferred for an existing service. Set the bcrypt verifier generated locally with the command below. Use only for the first deploy or an old SHA-256 admin |
+| `ADMIN_PASSWORD` | Alternative bootstrap option when using a Blueprint. Choose a unique password with at least 10 characters and at most 72 bytes. Leave unset when using `ADMIN_BCRYPT` |
 | `SEED_BOOKS` | `1` to add the 12 optional starter books to a fresh library. Otherwise `0` |
 
 A local database URL pointing to `localhost` is only for your computer. Do not expose the local PostgreSQL port to the internet. Keep the library password separate from the database password.
 
+To create a verifier locally, run `python -c "from getpass import getpass; from dao.user_dao import hash_password; print(hash_password(getpass()))"`. Enter the password privately. Put the resulting bcrypt value in Render's `ADMIN_BCRYPT` setting. Never commit the verifier or the password.
+
 1. Deploy the reviewed commit and check the logs for `Library schema is up to date.`
 2. Open `/healthz` and expect `{"status":"ok"}`. Open `/catalog` and sign in at `/login`. Confirm the dashboard works.
-3. Remove `ADMIN_PASSWORD` and set `SEED_BOOKS=0` after initialization. A restart will not replace an existing bcrypt password.
+3. Clear `ADMIN_PASSWORD` or `ADMIN_BCRYPT` and set `SEED_BOOKS=0` after initialization. A restart will not replace an existing bcrypt password.
 4. Sign up as a student, save a title, borrow it and return it. Verify the loan appears in the admin report.
 
 Render Free can sleep between visits. The first request may take longer. Use `/livez` for routine probes and `/healthz` for troubleshooting. The default STARTTLS email port is blocked on [Render Free](https://render.com/docs/free). Use the CSV report or configure a supported STARTTLS server and port using `SMTP_SERVER`, `SMTP_PORT`, `EMAIL_ADDRESS` and `EMAIL_PASSWORD`. Email is optional.

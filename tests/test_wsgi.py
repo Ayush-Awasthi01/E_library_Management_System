@@ -2,6 +2,7 @@ import runpy
 import secrets
 
 from config import ROOT
+from dao.user_dao import hash_password
 
 
 def test_existing_render_start_command(sandbox, monkeypatch):
@@ -12,7 +13,8 @@ def test_existing_render_start_command(sandbox, monkeypatch):
     monkeypatch.setenv("RENDER", "true")
     monkeypatch.setenv("ADMIN_USERNAME", "admin")
     password = secrets.token_urlsafe(24)
-    monkeypatch.setenv("ADMIN_PASSWORD", password)
+    monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
+    monkeypatch.setenv("ADMIN_BCRYPT", hash_password(password))
     for _ in range(2):
         app = runpy.run_path(str(ROOT / "app.py"))["app"]
         app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
@@ -22,5 +24,5 @@ def test_existing_render_start_command(sandbox, monkeypatch):
         login = c.post("/login", data={"username": "admin", "password": password})
         assert login.location == "/admin" and "Secure" in login.headers["Set-Cookie"]
         # Credentials used for the first deploy need not be available on a restart.
-        monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
+        monkeypatch.delenv("ADMIN_BCRYPT", raising=False)
         monkeypatch.delenv("SEED_BOOKS", raising=False)

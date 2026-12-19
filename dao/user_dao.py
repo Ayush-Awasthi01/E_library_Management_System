@@ -38,7 +38,13 @@ def register(conn, username, password, email):
 
 
 def set_password(conn, username, password, *, admin=False):
-    hashed = hash_password(password)
+    set_password_hash(conn, username, hash_password(password), admin=admin)
+
+
+def set_password_hash(conn, username, hashed, *, admin=False):
+    """Install a bcrypt verifier created locally by the library owner."""
+    if not re.fullmatch(r"\$2b\$12\$[./A-Za-z0-9]{53}", hashed):
+        raise ValueError("Expected a bcrypt verifier with cost 12.")
     with conn.transaction():
         row = conn.execute(
             "SELECT user_type FROM users WHERE username=%s FOR UPDATE", (username,)
