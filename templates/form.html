@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+  <div class="auth panel">
+    <aside>
+      <img src="{{ url_for('static',filename='shelf.svg') }}" alt="">
+      <h2>One more chapter.</h2>
+      <p>Keep your saved titles, loans and reading history together.</p>
+    </aside>
+    <div class="fields">
+      <div class="eyebrow">E-Library</div>
+      <h1>{{ heading }}</h1>
+      {% block fields %}{% endblock %}
+    </div>
+  </div>
+{% endblock %}

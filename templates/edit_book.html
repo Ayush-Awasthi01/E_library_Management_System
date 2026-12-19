@@ -1,57 +1,46 @@
 {% extends "base.html" %}
+{% block title %}Book details{% endblock %}
 {% block content %}
-<div class="card p-4">
-    <h3>Edit Book: {{ book.title }}</h3>
-    <form method="post" action="{{ url_for('admin_edit_book', book_id=book.id) }}" enctype="multipart/form-data">
-        
-        <div class="mb-3">
-            <label for="title" class="form-label">Title</label>
-            <input class="form-control" name="title" id="title" value="{{ book.title }}" required>
-        </div>
-
-        <div class="mb-3">
-            <label for="author" class="form-label">Author</label>
-            <input class="form-control" name="author" id="author" value="{{ book.author }}" required>
-        </div>
-
-        <div class="mb-3">
-            <label for="category" class="form-label">Category</label>
-            <input class="form-control" name="category" id="category" value="{{ book.category }}">
-        </div>
-
-        <div class="mb-3">
-            <label for="isbn" class="form-label">ISBN</label>
-            <input class="form-control" name="isbn" id="isbn" value="{{ book.isbn }}">
-        </div>
-
-        <div class="mb-3">
-            <label for="description" class="form-label">Description</label>
-            <textarea class="form-control" name="description" id="description">{{ book.description }}</textarea>
-        </div>
-
-        <div class="mb-3">
-            <label class="form-label d-block">Current Cover Image</label>
-            {% if book.cover_image %}
-                <img src="{{ url_for('static', filename='uploads/covers/' ~ book.cover_image) }}" alt="Current Cover" class="img-thumbnail" style="max-height:150px;">
-            {% else %}
-                <p>No cover image uploaded.</p>
-            {% endif %}
-            <label for="coverInput" class="form-label mt-2">Replace Cover Image (jpg/png)</label>
-            <input class="form-control" type="file" name="cover_image" id="coverInput" accept="image/*">
-        </div>
-        
-        <div class="mb-3">
-            <label class="form-label d-block">Current PDF File</label>
-            {% if book.pdf_file %}
-                <p>Selected PDF: {{ book.pdf_file }}</p>
-            {% else %}
-                <p>No PDF file uploaded.</p>
-            {% endif %}
-            <label for="pdfInput" class="form-label mt-2">Replace PDF file</label>
-            <input class="form-control" type="file" name="pdf_file" id="pdfInput" accept="application/pdf">
-        </div>
-        
-        <button type="submit" class="btn btn-primary">Save Changes</button>
-    </form>
-</div>
+  <div class="heading">
+    <h1>{{ 'Edit book' if b else 'Add book' }}</h1>
+    <a href="{{ url_for('admin_dashboard') }}" class="text-link">Back to dashboard</a>
+  </div>
+  <form class="panel bookform stack"
+        method="post"
+        enctype="multipart/form-data">
+    {{ csrf() }}
+    <div class="pairs">
+      {% for key,label,limit in [('title','Title',255),('author','Author',255),('category','Category (optional)',100),('isbn','ISBN or catalog code',50)] %}
+        <label>{{ label }}<input name="{{ key }}"
+                                 value="{{ request.form.get(key,b.get(key) or '') }}"
+                                 maxlength="{{ limit }}"
+                                 {% if key=='category' %}list="categories"{% else %}required{% endif %}></label>
+      {% endfor %}
+    </div>
+    <datalist id="categories">
+      {% for c in categories %}<option value="{{ c }}">{% endfor %}
+    </datalist>
+    <label>
+      Description<textarea name="description"
+                           maxlength="5000"
+                           rows="5">{{request.form.get('description',b.get('description') or '')}}</textarea>
+    </label>
+    <div class="pairs">
+      <label>
+        {{'Replace cover' if b.has_cover else 'Cover image'}} · Up to 2 MB<input name="cover_image"
+                                                                                 type="file"
+                                                                                 accept="image/jpeg,image/png,image/webp,image/gif">
+      </label>
+      <label>
+        {{'Replace PDF' if b.has_pdf else 'PDF'}} · Up to 10 MB<input name="pdf_file"
+                                                                      type="file"
+                                                                      accept="application/pdf">
+      </label>
+    </div>
+    <small>Both files are optional. Only upload materials you may distribute. Existing files are kept unless replaced.</small>
+    <div class="actions">
+      <button class="btn">Save book</button><a class="btn light"
+                                               href="{{ url_for('admin_dashboard') }}">Cancel</a>
+    </div>
+  </form>
 {% endblock %}

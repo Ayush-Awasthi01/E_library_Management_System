@@ -1,0 +1,29 @@
+{% extends "form.html" %}{% set heading = "My account" %}
+{% block fields %}
+  <p>{{ g.user.username }} · {{ g.user.user_type }}</p>
+  <form method="post" class="stack">
+    {{ csrf() }}
+    <label>
+      Current password<input type="password"
+                             name="current"
+                             autocomplete="current-password"
+                             required>
+    </label>
+    <label>
+      New password<input type="password"
+                         minlength="10"
+                         name="password"
+                         autocomplete="new-password"
+                         placeholder="At least 10 characters"
+                         required>
+    </label>
+    <label>
+      Repeat new password<input type="password"
+                                minlength="10"
+                                name="confirm"
+                                autocomplete="new-password"
+                                required>
+    </label>
+    <button class="btn">Change password</button>
+  </form>
+{% endblock %}

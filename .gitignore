@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+.venv/
+instance/
+*.log
+*.dump
+*.backup
+.pytest_cache/
+.ruff_cache/
+.coverage
+static/uploads/
+uploads/
+.vscode/
+.DS_Store

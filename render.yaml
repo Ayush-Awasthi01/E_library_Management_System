@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: e-library-management-system-11
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: "python init_db.py && gunicorn 'app:create_app()' --bind 0.0.0.0:$PORT --workers 2 --threads 3 --timeout 60"
+    healthCheckPath: /livez
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SEED_BOOKS
+        value: "0"

@@ -1,0 +1,105 @@
+{% macro icon(name, size=18) -%}
+  <svg class="icon"
+       width="{{ size }}"
+       height="{{ size }}"
+       viewBox="0 0 24 24"
+       fill="none"
+       stroke="currentColor"
+       stroke-width="1.8"
+       stroke-linecap="round"
+       stroke-linejoin="round"
+       aria-hidden="true">
+    {% if name=="book" %}
+      <path d="M2 5Q7 3 12 7Q17 3 22 5V19Q17 17 12 21Q7 17 2 19ZM12 7V21M6 2L12 5L18 2" />
+    {% elif name=="search" %}
+      <circle cx="10" cy="10" r="7" />
+      <path d="m15 15 6 6" />
+    {% elif name=="save" %}
+      <path d="M5 3H19V21L12 16L5 21Z" />
+    {% elif name=="arrow" %}
+      <path d="M3 12H20M13 5L20 12L13 19" />
+    {% elif name=="person" %}
+      <circle cx="12" cy="7" r="4" />
+      <path d="M4 21v-2a8 6 0 0 1 16 0v2" />
+    {% elif name=="logout" %}
+      <path d="M10 4H4V20H10M9 12H22M17 7L22 12L17 17" />
+    {% elif name=="plus" %}
+      <path d="M12 4V20M4 12H20" />
+    {% elif name=="download" %}
+      <path d="M4 16V21H20V16M12 3V15M7 10L12 15L17 10" />
+    {% endif %}
+  </svg>
+{%- endmacro %}
+{% macro csrf() %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% endmacro %}
+{% macro post(path,label,cls='btn') %}
+  <form class="inline" action="{{ path }}" method="post">
+    {{ csrf() }}<button class="{{ cls }}">{{ label }}</button>
+  </form>
+{% endmacro %}
+{% macro art(b) %}
+  {% if b.has_cover and not b.archived %}
+    <img class="book-art" alt="" src="{{ url_for('cover',book_id=b.id) }}">
+  {% else %}
+    <div aria-hidden="true" class="book-art binding theme-{{ (b.id-1)%8 }}">
+      <span>{{ b.author }}</span>
+      <svg viewBox="0 0 160 102"
+           aria-hidden="true"
+           fill="none"
+           stroke="currentColor"
+           stroke-width="1.3">
+        {% set motif = (b.id-1)%8 %}
+        {% if motif==0 or motif==5 %}
+          <path d="M80 98Q85 69 68 52T80 10M80 88Q53 67 41 72M79 78Q102 59 115 60M73 60Q52 41 47 28M72 57Q104 45 98 26" />
+          {% for x,y,a in [(62,70,-57),(94,66,55),(62,48,-48),(86,47,29),(74,29,12),(46,37,-38),(108,62,68),(50,78,-90),(95,80,77),(90,35,45)] %}
+            <path transform="translate({{ x }} {{ y }}) rotate({{ a }})" d="M0 2Q-15 -11 0 -25Q14 -9 0 2Z" fill="currentColor" />
+          {% endfor %}
+          <circle cx="80" cy="52" r="45" stroke-dasharray="1 4" />
+        {% elif motif==1 or motif==7 %}
+          {% for i in range(9) %}
+            <ellipse cx="80" cy="51" rx="47" ry="19" transform="rotate({{ i*20 }} 80 51)" />
+          {% endfor %}
+          <circle cx="80" cy="51" r="10" fill="currentColor" />
+          <path d="M22 13v13m-6-6h12m110 52v14m-7-7h14" />
+        {% elif motif==2 or motif==6 %}
+          <circle cx="101" cy="31" r="20" fill="currentColor" />
+          <path d="M36 49h52L78 57H48ZM59 46V11M56 16L38 45H56ZM62 19L79 45H62Z" fill="currentColor" />
+          {% for i in range(7) %}
+            <path transform="translate(0 {{ i*5 }})" d="M7 61q10 -7 20 0t20 0t20 0t20 0t20 0t20 0t22 0" />
+          {% endfor %}
+        {% elif motif==3 %}
+          <circle cx="80" cy="51" r="39" /><circle cx="80" cy="51" r="44" stroke-dasharray="2 4" />
+          <path d="M97 1L49 56H75L65 101L111 43H86Z" fill="currentColor" />
+        {% else %}
+          <circle cx="71" cy="43" r="33" /><circle cx="71" cy="43" r="27" />
+          <path d="M95 66L127 97" stroke-width="9" />
+          <path d="M54 44Q53 30 67 26" />
+        {% endif %}
+      </svg>
+      <b class="{% if b.title|length>23 or b.title.split()|map('length')|max|default(0) >= 11 %}long{% endif %}">{{ b.title }}</b>
+    </div>
+  {% endif %}
+{% endmacro %}
+{% macro badge(b) %}
+  {% if b.mine %}<span class="status warn">On your shelf</span>{% elif b.is_available %}<span class="status">Available</span>{% else %}<span class="status warn">On loan</span>{% endif %}
+{% endmacro %}
+{% macro bookmark(b) %}
+  {% if session.user_type=="Student" %}
+    <form class="bookmark"
+          method="post"
+          action="{{ url_for('save',book_id=b.id) }}">
+      {{ csrf() }}
+      <input type="hidden" name="remove" value="{{ 1 if b.saved else 0 }}">
+      <button title="{{ 'Remove from saved' if b.saved else 'Save for later' }}"
+              aria-pressed="{{ 'true' if b.saved else 'false' }}"
+              aria-label="{{ 'Unsave' if b.saved else 'Save' }} {{ b.title }}">{{ icon("save") }}</button>
+    </form>
+  {% endif %}
+{% endmacro %}
+{% macro source(b) %}
+  {% if b.source_url %}<a class="text-link"
+                          href="{{ b.source_url }}"
+                          target="_blank"
+                          rel="noopener noreferrer">Read on Project Gutenberg ↗</a>{% endif %}
+{% endmacro %}

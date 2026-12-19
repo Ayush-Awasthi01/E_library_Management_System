@@ -1,19 +1,24 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% from 'ui.html' import post %}
+{% block title %}Members{% endblock %}
 {% block content %}
-<h2>Manage Students</h2>
-<table class="table">
-  <thead><tr><th>Username</th><th>Email</th><th>Created</th><th>Action</th></tr></thead>
-  <tbody>
-    {% for s in students %}
-      <tr>
-        <td>{{ s.username }}</td><td>{{ s.email }}</td><td>{{ s.created_at }}</td>
-        <td>
-          <form method="post" action="{{ url_for('admin_delete_user', username=s.username) }}" onsubmit="return confirm('Delete user?')">
-            <button class="btn btn-sm btn-danger">Delete</button>
-          </form>
-        </td>
-      </tr>
-    {% endfor %}
-  </tbody>
-</table>
+  <div class="heading">
+    <h1>Members</h1>
+    <a class="text-link" href="{{ url_for('admin_dashboard') }}">Dashboard</a>
+  </div>
+  <div class="table panel">
+    <table>
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Email</th>
+          <th>On loan</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>{% for m in members %}<tr><td><strong>{{ m.username }}</strong></td><td>{{ m.email or '—' }}</td><td>{{ m.loans }}</td>
+        <td>{{'Active' if m.active else 'Paused'}}</td>
+        <td>{{ post(url_for('change_member',username=m.username),'Pause' if m.active else 'Reactivate','plain text-link') }}</td>
+        </tr>
+      {% else %}<tr><td colspan="5">No students have joined yet.</td></tr>{% endfor %}</tbody></table></div>
 {% endblock %}

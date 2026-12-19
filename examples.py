@@ -1,0 +1,88 @@
+"""Optional catalog records. PG numbers are accession codes, not ISBNs."""
+
+EXAMPLES = [
+    (
+        "Pride and Prejudice",
+        "Jane Austen",
+        "Romance",
+        1342,
+        "Elizabeth Bennet trusts her first impressions. A proposal and a letter force her to reconsider what she knows about Mr Darcy.",
+    ),
+    (
+        "The Time Machine",
+        "H. G. Wells",
+        "Science fiction",
+        35,
+        "A traveller visits the year 802,701 and finds two societies sharing the same planet. Only one lives in the sunlight.",
+    ),
+    (
+        "Moby Dick",
+        "Herman Melville",
+        "Adventure",
+        2701,
+        "Ishmael signs on for a whaling voyage and discovers that his captain has a very particular whale in mind.",
+    ),
+    (
+        "Frankenstein",
+        "Mary Shelley",
+        "Gothic",
+        84,
+        "Victor Frankenstein tells an Arctic explorer how he gave life to a creature and why he followed it to the ice.",
+    ),
+    (
+        "The Adventures of Sherlock Holmes",
+        "Arthur Conan Doyle",
+        "Mystery",
+        1661,
+        "Dr Watson records twelve cases, beginning with a photograph that a king will do almost anything to recover.",
+    ),
+    (
+        "Jane Eyre",
+        "Charlotte Brontë",
+        "Romance",
+        1260,
+        "A governess finds independence at Thornfield Hall, where unexplained laughter echoes down the corridors.",
+    ),
+    (
+        "Treasure Island",
+        "Robert Louis Stevenson",
+        "Adventure",
+        120,
+        "Jim Hawkins takes a dead sailor’s map to sea. The crew knows more about the island than he realises.",
+    ),
+    (
+        "The Picture of Dorian Gray",
+        "Oscar Wilde",
+        "Gothic",
+        174,
+        "A young man in London remains unchanged as the portrait hidden upstairs grows older with every choice he makes.",
+    ),
+    (
+        "The Tempest",
+        "William Shakespeare",
+        "Drama",
+        23042,
+        "A shipwreck gives an exiled duke the chance to confront the people who took his home.",
+    ),
+    (
+        "Alice’s Adventures in Wonderland",
+        "Lewis Carroll",
+        "Fantasy",
+        11,
+        "Following a hurried rabbit leads Alice into a world of changing sizes, impossible games and a very curious trial.",
+    ),
+    (
+        "The War of the Worlds",
+        "H. G. Wells",
+        "Science fiction",
+        36,
+        "A cylinder lands outside London. When its lid turns, the people gathered on the common discover that it is occupied.",
+    ),
+    (
+        "Adventures of Huckleberry Finn",
+        "Mark Twain",
+        "Adventure",
+        76,
+        "Huck and Jim travel down the Mississippi on a raft, meeting feuding families and two ambitious frauds along the way.",
+    ),
+]

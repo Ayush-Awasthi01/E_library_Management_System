@@ -1,25 +1,25 @@
+"""Settings are loaded from the environment or the project's private .env."""
+
 import os
+from pathlib import Path
 
-# Secret Key
-SECRET_KEY = os.getenv("SECRET_KEY")
+from dotenv import load_dotenv
 
-# Render PostgreSQL
-DATABASE_URL = os.getenv("DATABASE_URL")
+ROOT = Path(__file__).resolve().parent
+load_dotenv(ROOT / ".env")
 
-DB_CONFIG = {
-    "url": DATABASE_URL
-}
 
-# File uploads
-UPLOAD_FOLDER = "uploads"
-ALLOWED_EXTENSIONS = {"pdf", "png", "jpg", "jpeg", "gif"}
-
-# Email configuration
-SMTP_SERVER = os.getenv("SMTP_SERVER")
-SMTP_PORT = os.getenv("SMTP_PORT", 587) # A non-sensitive fallback can be used here
-EMAIL_ADDRESS = os.getenv("EMAIL_ADDRESS")
-EMAIL_PASSWORD = os.getenv("EMAIL_PASSWORD")
-
-# Add a check to ensure critical variables are set for production
-if not all([SECRET_KEY, DATABASE_URL, EMAIL_ADDRESS, EMAIL_PASSWORD]):
-    raise ValueError("One or more critical environment variables are not set. Please configure them before running the application.")
+def settings():
+    return {
+        "SECRET_KEY": os.getenv("SECRET_KEY"),
+        "DATABASE_URL": os.getenv("DATABASE_URL"),
+        "SESSION_COOKIE_SECURE": bool(os.getenv("RENDER")) or os.getenv("HTTPS_ONLY") == "1",
+        "SESSION_COOKIE_HTTPONLY": True,
+        "SESSION_COOKIE_SAMESITE": "Lax",
+        "PERMANENT_SESSION_LIFETIME": 60 * 60 * 8,
+        "MAX_CONTENT_LENGTH": 13 * 1024 * 1024,
+        "SMTP_SERVER": os.getenv("SMTP_SERVER"),
+        "SMTP_PORT": os.getenv("SMTP_PORT", "587"),
+        "EMAIL_ADDRESS": os.getenv("EMAIL_ADDRESS"),
+        "EMAIL_PASSWORD": os.getenv("EMAIL_PASSWORD"),
+    }

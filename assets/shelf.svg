@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 252" fill="none">
+<defs>
+<path id="spark" d="M0-14Q1-1 11 0Q1 1 0 14Q-1 1-11 0Q-1-1 0-14Z" fill="#f8c276"/>
+<path id="leaf" d="M0 0Q-14-14-5-36Q9-23 0 0" fill="#85bda1"/>
+<g id="sprig">
+<path d="M0 0Q0-52-28-109" stroke="#91c6aa" stroke-width="2"/>
+<use href="#leaf" transform="translate(-3 -20) rotate(-49)"/>
+<use href="#leaf" transform="translate(-5 -40) rotate(30)"/>
+<use href="#leaf" transform="translate(-13 -64) rotate(-52)"/>
+<use href="#leaf" transform="translate(-17 -78) rotate(20)"/>
+<use href="#leaf" transform="translate(-24 -98) rotate(-28)"/>
+</g>
+</defs>
+<circle cx="240" cy="129" r="109" fill="#286255"/>
+<circle cx="240" cy="129" r="127" stroke="#81a98a" opacity=".55" stroke-dasharray="1 6"/>
+<circle cx="246" cy="104" r="65" fill="#f6bf6d"/>
+<path d="M188 74H304M184 84H308M182 95H310M181 105H311M182 116H310" stroke="#ffda93" stroke-width="1.2"/>
+<use href="#spark" x="78" y="81"/><use href="#spark" x="351" y="43"/><use href="#spark" x="380" y="153"/><use href="#spark" x="118" y="40"/>
+<use href="#sprig" transform="translate(123 225) rotate(-21)"/><use href="#sprig" transform="translate(300 220) rotate(44)"/><use href="#sprig" transform="translate(307 215) rotate(76) scale(.78)"/>
+<ellipse cx="207" cy="219" rx="169" ry="10" fill="#103b32"/>
+<g stroke="#103b32" stroke-width="2.7" stroke-linejoin="round">
+<path d="M319 181H114Q90 181 90 201Q90 220 114 220H319Z" fill="#dc7655"/>
+<path d="M142 181V220M151 181V220M275 181V220M283 181V220" stroke="#ffcf8b" stroke-width="4"/>
+<path d="M316 186H295Q279 202 295 215H316Q307 199 316 186" fill="#fff1d2"/>
+<path d="M166 201H256" stroke="#ffcf8b" stroke-width="2"/>
+<path d="M128 151H321Q337 151 337 166Q337 181 321 181H128Z" fill="#83bfa8"/>
+<path d="M128 155H262Q256 166 262 177H128Q134 166 128 155" fill="#ffedca"/>
+<path d="M132 162H231M163 169H257" stroke="#d6ac79" stroke-width="1.2"/>
+<path d="M278 152V180M284 152V180M310 152V180" stroke="#255e54"/>
+<path d="M95 97Q145 80 208 125Q258 80 330 95L307 143Q227 136 210 153Q180 139 118 146Z" fill="#c06147"/>
+<path d="M104 91Q168 80 210 117Q253 79 321 88L304 137Q244 128 210 149Q172 132 121 141Z" fill="#ffe4af"/>
+<path d="M115 78Q177 75 210 114Q249 73 307 76L294 126Q245 122 210 147Q178 121 130 130Z" fill="#fff5de"/>
+<path d="M210 115V146" stroke="#b67951"/>
+<g stroke-width="1.4" stroke="#c79360"><path d="M132 93Q175 91 198 116M135 103Q171 101 192 119M138 113Q166 111 179 119M225 114Q251 91 288 91M225 122Q251 101 285 101M226 130Q251 111 281 111"/></g>
+<path d="M259 133Q248 147 253 172L263 164L272 169Q266 149 278 131Z" fill="#ed9355"/>
+</g>
+</svg>

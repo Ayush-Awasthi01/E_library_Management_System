@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "ui.html" import art,bookmark,source,badge,post %}
+{% block title %}{{ b.title }}{% endblock %}
+{% block content %}
+  <a class="back" href="{{ url_for('catalog') }}">← Back to catalog</a>
+  <article class="detail panel">
+    <div class="display paper-{{(b.id-1)%8}}">{{ art(b) }}{{ bookmark(b) }}</div>
+    <div class="copy">
+      <div class="row">{{ badge(b) }} <span class="muted">{{ b.category or 'General' }}</span></div>
+      <h1>{{ b.title }}</h1>
+      <h3>{{ b.author }}</h3>
+      <p>{{ b.description or 'No description available.' }}</p>
+      <p class="muted">ISBN / Catalog code &nbsp; {{ b.isbn }}</p>
+      <div class="actions">
+        {% if session.user_type=="Admin" %}
+          <a class="btn" href="{{ url_for('edit_book',book_id=b.id) }}">Edit book</a>
+        {% elif b.mine %}<a class="btn" href="{{ url_for('mybooks') }}">Manage loan</a>
+        {% elif not g.user %}<a class="btn" href="{{ url_for('login') }}">Sign in to borrow</a>
+        {% elif b.is_available %}{{ post(url_for('loan',book_id=b.id,action='borrow'),'Borrow for 14 days') }}
+{% else %}<span class="muted">This copy is checked out.</span>{% endif %}
+{% if b.has_pdf and (b.mine or session.user_type=="Admin") %}<a class="btn light"
+                                                                href="{{ url_for('download_pdf',book_id=b.id) }}">Download PDF</a>{% endif %}
+  </div>
+  {% if b.source_url %}<p>{{ source(b) }}</p>{% elif b.has_pdf and not b.mine and session.user_type!="Admin" %}<p>PDF included with your loan.</p>{% elif not b.has_pdf %}<p>Catalog record only. No digital file attached.</p>{% endif %}
+  </div>
+  </article>
+{% endblock %}

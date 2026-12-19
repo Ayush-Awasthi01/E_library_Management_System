@@ -1,138 +1,106 @@
+"""Apply SQL migrations, bootstrap an admin once, or reset an account interactively."""
+
+import argparse
+import getpass
+import os
+import re
+import sys
+
 import psycopg
-import hashlib
-from datetime import date, timedelta
-from config import DB_CONFIG
 
-# Note: For production, consider using a stronger hashing algorithm like bcrypt.
-def hash_password(password: str) -> str:
-    """Hashes a password using SHA-256."""
-    return hashlib.sha256(password.encode()).hexdigest()
+from config import ROOT, settings
+from dao.db import connect
+from dao.user_dao import set_password
 
-def column_exists(cursor, table: str, column: str) -> bool:
-    """Checks if a column exists in a given table using a parameterized query."""
-    cursor.execute("""
-        SELECT 1
-        FROM information_schema.columns
-        WHERE table_name=%s AND column_name=%s
-    """, (table, column))
-    return cursor.fetchone() is not None
 
-def init_db():
-    """Initializes the database with schema and sample data."""
-    # Connect directly to Render PostgreSQL
-    conn = psycopg.connect(DB_CONFIG["url"])
-    cur = conn.cursor()
+def migrate(conn):
+    with conn.transaction():
+        conn.execute("SELECT pg_advisory_xact_lock(281073)")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS library_migrations (version text PRIMARY KEY, applied_at timestamptz DEFAULT now())"
+        )
+        for path in sorted((ROOT / "migrations").glob("*.sql")):
+            if not conn.execute(
+                "SELECT 1 FROM library_migrations WHERE version=%s", (path.name,)
+            ).fetchone():
+                conn.execute(path.read_text(encoding="utf8"))
+                conn.execute("INSERT INTO library_migrations(version) VALUES (%s)", (path.name,))
 
+
+def seed(conn):
+    from examples import EXAMPLES
+
+    with conn.transaction():
+        for title, author, category, code, description in EXAMPLES:
+            conn.execute(
+                """INSERT INTO books(title,author,category,isbn,description,source_url)
+                            VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (isbn) DO NOTHING""",
+                (
+                    title,
+                    author,
+                    category,
+                    f"PG-{code}",
+                    description,
+                    f"https://www.gutenberg.org/ebooks/{code}",
+                ),
+            )
+
+
+def bootstrap(conn, username, password):
+    # Never replace an existing bcrypt login when the service restarts.
+    with conn.transaction():
+        conn.execute("SELECT pg_advisory_xact_lock(281073)")
+        existing = conn.execute(
+            "SELECT password,user_type FROM users WHERE username=%s", (username,)
+        ).fetchone()
+        if (
+            existing
+            and existing["user_type"] == "Admin"
+            and not re.fullmatch(r"[a-fA-F0-9]{64}", existing["password"])
+        ):
+            return
+        set_password(conn, username, password, admin=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument(
+        "--admin", metavar="USERNAME", help="Create or reset a library administrator"
+    )
+    actions.add_argument("--reset", metavar="USERNAME", help="Reset an existing library account")
+    parser.add_argument("--seed", action="store_true", help="Add sample catalog entries")
+    options = parser.parse_args()
+    url = settings()["DATABASE_URL"]
+    if not url:
+        sys.exit("Set DATABASE_URL in .env or your service environment first.")
     try:
-        # Users table
-        cur.execute("""
-            CREATE TABLE IF NOT EXISTS users (
-                username VARCHAR(50) PRIMARY KEY,
-                password VARCHAR(255) NOT NULL,
-                user_type VARCHAR(20) CHECK (user_type IN ('Admin','Student')),
-                email VARCHAR(100) UNIQUE
-            )
-        """)
+        with connect(url) as conn:
+            migrate(conn)
+            if options.admin or options.reset:
+                password = getpass.getpass("New library password (10 or more characters): ")
+                if getpass.getpass("Confirm new password: ") != password:
+                    sys.exit("Passwords do not match. No password change was made.")
+                set_password(
+                    conn, options.admin or options.reset, password, admin=bool(options.admin)
+                )
+                print("Password saved. Previous sessions are invalid.")
+            elif os.getenv("ADMIN_PASSWORD"):
+                bootstrap(conn, os.getenv("ADMIN_USERNAME", "admin"), os.environ["ADMIN_PASSWORD"])
+            if options.seed or os.getenv("SEED_BOOKS") == "1":
+                seed(conn)
+        print("Library schema is up to date.")
+    except psycopg.errors.UniqueViolation:
+        sys.exit(
+            "Conflicting records. Check for multiple open loans on a book before migrating. No loans were discarded."
+        )
+    except psycopg.Error as exc:
+        sys.exit(
+            f"Database setup failed ({type(exc).__name__}). Check PostgreSQL, DATABASE_URL, and schema privileges."
+        )
+    except ValueError as exc:
+        sys.exit(str(exc))
 
-        # Books table
-        cur.execute("""
-            CREATE TABLE IF NOT EXISTS books (
-                id SERIAL PRIMARY KEY,
-                title VARCHAR(255) NOT NULL,
-                author VARCHAR(255) NOT NULL,
-                isbn VARCHAR(50) UNIQUE NOT NULL,
-                is_available BOOLEAN DEFAULT TRUE,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
-
-        # Extra book columns
-        extras = {
-            "category": "VARCHAR(100)",
-            "description": "TEXT",
-            "cover_image": "VARCHAR(255)",
-            "pdf_file": "VARCHAR(255)"
-        }
-        for col, col_type in extras.items():
-            if not column_exists(cur, "books", col):
-                # Using a safe method for ALTER TABLE
-                cur.execute(f"ALTER TABLE books ADD COLUMN {col} {col_type}")
-                print(f"🛠️ Added missing column '{col}' to books")
-
-        # Transactions table
-        cur.execute("""
-            CREATE TABLE IF NOT EXISTS transactions (
-                id SERIAL PRIMARY KEY,
-                book_id INT NOT NULL,
-                student_username VARCHAR(50) NOT NULL,
-                borrow_date DATE NOT NULL,
-                return_date DATE NOT NULL,
-                is_returned BOOLEAN DEFAULT FALSE,
-                FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE,
-                FOREIGN KEY (student_username) REFERENCES users(username) ON DELETE CASCADE,
-                UNIQUE (book_id, student_username, borrow_date) -- Prevents duplicate transactions for same borrow
-            )
-        """)
-
-        # Default Admin
-        cur.execute("""
-            INSERT INTO users (username, password, user_type, email)
-            VALUES (%s,%s,%s,%s)
-            ON CONFLICT (username) DO NOTHING
-        """, ("admin", hash_password("admin123"), "Admin", "admin@example.com"))
-
-        # Sample Students
-        students = [
-            ("alice", hash_password("alice123"), "Student", "alice@example.com"),
-            ("bob", hash_password("bob123"), "Student", "bob@example.com"),
-        ]
-        cur.executemany("""
-            INSERT INTO users (username, password, user_type, email)
-            VALUES (%s,%s,%s,%s)
-            ON CONFLICT (username) DO NOTHING
-        """, students)
-
-        # Sample Books
-        books = [
-            ("The AI Revolution", "John Smith", "Technology", "ISBN001",
-             "An introduction to AI concepts.", "ai.jpg", "ai.pdf"),
-            ("Mystery of the Lost City", "Jane Doe", "Mystery", "ISBN002",
-             "A thrilling mystery novel.", "mystery.jpg", "mystery.pdf"),
-            ("Romantic Escapes", "Emily Rose", "Romance", "ISBN003",
-             "A beautiful love story.", "romantic.jpg", "romantic.pdf"),
-        ]
-        for title, author, category, isbn, desc, cover, pdf in books:
-            cur.execute("""
-                INSERT INTO books (title, author, category, isbn, description, cover_image, pdf_file)
-                VALUES (%s,%s,%s,%s,%s,%s,%s)
-                ON CONFLICT (isbn) DO NOTHING
-            """, (title, author, category, isbn, desc, cover, pdf))
-
-        # Sample Transactions
-        transactions = [
-            # A book that was borrowed and returned
-            (2, "bob", date.today() - timedelta(days=5), date.today() - timedelta(days=1), True),
-            # A book that is currently borrowed (logic corrected: return date is in the future)
-            (1, "alice", date.today() - timedelta(days=2), date.today() + timedelta(days=12), False)
-        ]
-
-        # Check if transaction with same book_id, student_username, and borrow_date exists before inserting
-        for book_id, student_username, borrow_date, return_date, is_returned in transactions:
-            cur.execute("""
-                INSERT INTO transactions (book_id, student_username, borrow_date, return_date, is_returned)
-                VALUES (%s,%s,%s,%s,%s)
-                ON CONFLICT (book_id, student_username, borrow_date) DO NOTHING
-            """, (book_id, student_username, borrow_date, return_date, is_returned))
-
-        conn.commit()
-        print("✅ DB initialized with schema + default admin + sample data")
-
-    except Exception as e:
-        conn.rollback()
-        print(f"❌ An error occurred: {e}")
-    finally:
-        cur.close()
-        conn.close()
 
 if __name__ == "__main__":
-    init_db()
+    main()

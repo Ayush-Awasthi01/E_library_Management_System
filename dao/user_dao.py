@@ -1,103 +1,84 @@
-# dao/user_dao.py
-import psycopg
-from psycopg.rows import dict_row
-from config import DB_CONFIG
-import bcrypt # Using bcrypt for secure password hashing
+import re
 
-# ----- Helper functions -----
-def get_connection():
-    """Returns a new connection to the database with dict-like row access."""
-    return psycopg.connect(DB_CONFIG["url"], row_factory=dict_row)
+import bcrypt
 
-def hash_password(password: str) -> str:
-    """Hashes a password using bcrypt."""
-    # bcrypt automatically handles salting and is designed to be slow
-    hashed_bytes = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt())
-    return hashed_bytes.decode('utf-8')
+USERNAME = re.compile(r"[a-zA-Z0-9_.-]{3,50}")
 
-def check_password(password: str, hashed: str) -> bool:
-    """Checks a password against a bcrypt hash."""
-    return bcrypt.checkpw(password.encode('utf-8'), hashed.encode('utf-8'))
 
-# ----- DAO Class -----
-class UserDAO:
-    def add_user(self, username: str, password: str, user_type: str = 'Student', email: str = None) -> bool:
-        """Adds a new user. Returns True if successful."""
-        conn = None
-        try:
-            conn = get_connection()
-            with conn.cursor() as cursor:
-                hashed = hash_password(password)
-                cursor.execute(
-                    """
-                    INSERT INTO users (username, password, user_type, email)
-                    VALUES (%s, %s, %s, %s)
-                    """,
-                    (username, hashed, user_type, email)
+def hash_password(password):
+    if len(password) < 10 or len(password.encode()) > 72 or not password.strip():
+        raise ValueError("Use at least 10 characters and no more than 72 bytes for your password.")
+    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+
+
+def check_password(password, hashed):
+    # Original SHA-256 seeds included published passwords. Require an owner reset.
+    if not password or len(password.encode()) > 72 or not hashed:
+        return False
+    try:
+        return bcrypt.checkpw(password.encode(), hashed.encode())
+    except ValueError:
+        return False
+
+
+def register(conn, username, password, email):
+    if not USERNAME.fullmatch(username):
+        raise ValueError(
+            "Use 3–50 letters, digits, dots, hyphens or underscores for your username."
+        )
+    if username.casefold() == "admin":
+        raise ValueError("Choose another username.")
+    if email and (len(email) > 100 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)):
+        raise ValueError("Enter a valid email address.")
+    conn.execute(
+        """INSERT INTO users (username,password,user_type,email)
+                    VALUES (%s,%s,'Student',%s)""",
+        (username, hash_password(password), email or None),
+    )
+
+
+def set_password(conn, username, password, *, admin=False):
+    hashed = hash_password(password)
+    with conn.transaction():
+        row = conn.execute(
+            "SELECT user_type FROM users WHERE username=%s FOR UPDATE", (username,)
+        ).fetchone()
+        if row:
+            if admin and row["user_type"] != "Admin":
+                raise ValueError(
+                    "That username belongs to a student. Choose a different admin username."
                 )
-                conn.commit()
-            return True
-        except psycopg.IntegrityError as e:
-            # Handle unique constraint violation (e.g., username or email already exists)
-            print(f"Error adding user: {e}")
-            return False
-        except Exception as e:
-            print(f"An unexpected error occurred: {e}")
-            return False
-        finally:
-            if conn:
-                conn.close()
+            conn.execute(
+                """UPDATE users SET password=%s,session_version=session_version+1
+                            WHERE username=%s""",
+                (hashed, username),
+            )
+        elif admin and USERNAME.fullmatch(username):
+            conn.execute(
+                "INSERT INTO users(username,password,user_type) VALUES (%s,%s,'Admin')",
+                (username, hashed),
+            )
+        else:
+            raise ValueError("Account not found or invalid username.")
 
-    def authenticate(self, username: str, password: str) -> dict | None:
-        """Authenticates a user. Returns user dict if valid, else None."""
-        conn = None
-        try:
-            conn = get_connection()
-            with conn.cursor() as cursor:
-                cursor.execute(
-                    "SELECT username, user_type, email, password FROM users WHERE username=%s",
-                    (username,)
-                )
-                user = cursor.fetchone()
-                if user and check_password(password, user['password']):
-                    # Remove the password hash before returning the user dict
-                    del user['password']
-                    return user
-            return None
-        except Exception as e:
-            print(f"Error authenticating user: {e}")
-            return None
-        finally:
-            if conn:
-                conn.close()
-    
-    def get_all_students(self) -> list:
-        """Returns a list of all student users."""
-        conn = None
-        try:
-            conn = get_connection()
-            with conn.cursor() as cursor:
-                cursor.execute("SELECT username, email FROM users WHERE user_type='Student'")
-                return cursor.fetchall()
-        except Exception as e:
-            print(f"Error retrieving students: {e}")
-            return []
-        finally:
-            if conn:
-                conn.close()
 
-    def delete_user(self, username: str) -> bool:
-        """Deletes a user by username. Returns True if successful."""
-        conn = None
-        try:
-            conn = get_connection()
-            with conn.cursor() as cursor:
-                cursor.execute("DELETE FROM users WHERE username=%s", (username,))
-                conn.commit()
-            return True
-        except Exception as e:
-            print(f"Error deleting user: {e}")
-            return False
-        finally:
-            if conn:
-                conn.close()
+def authenticate(conn, username, password, key):
+    counter = conn.execute(
+        """
+        INSERT INTO login_attempts AS a(client_key,attempts) VALUES (%s,1)
+        ON CONFLICT (client_key) DO UPDATE SET
+            attempts=CASE WHEN a.started_at < now()-interval '10 minutes' THEN 1 ELSE a.attempts+1 END,
+            started_at=CASE WHEN a.started_at < now()-interval '10 minutes' THEN now() ELSE a.started_at END
+        RETURNING attempts""",
+        (key,),
+    ).fetchone()
+    if counter["attempts"] > 10:
+        raise ValueError("Too many attempts. Try again in 10 minutes.")
+    user = conn.execute("SELECT * FROM users WHERE username=%s AND active", (username,)).fetchone()
+    if user and check_password(password, user.pop("password")):
+        conn.execute(
+            "DELETE FROM login_attempts WHERE client_key=%s OR started_at < now()-interval '1 day'",
+            (key,),
+        )
+        return user
+    return None

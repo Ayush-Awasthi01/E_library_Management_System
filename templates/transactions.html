@@ -1,18 +1,37 @@
 {% extends "base.html" %}
+{% block title %}Loans{% endblock %}
 {% block content %}
-<h2>All Transactions</h2>
-<table class="table table-striped">
-  <thead><tr><th>Student</th><th>Book</th><th>Borrowed</th><th>Due</th><th>Returned</th></tr></thead>
-  <tbody>
-    {% for t in transactions %}
-      <tr>
-        <td>{{ t.student_username }}</td>
-        <td>{{ t.title }}</td>
-        <td>{{ t.borrow_date }}</td>
-        <td>{{ t.return_date }}</td>
-        <td>{{ 'Yes' if t.is_returned else 'No' }}</td>
-      </tr>
-    {% endfor %}
-  </tbody>
-</table>
+  <div class="heading">
+    <h1>Loan history</h1>
+    <a class="btn"
+       href="{{ url_for('admin_transactions',status=status,format='csv') }}">{{ icon("download") }} Export CSV</a>
+  </div>
+  <div class="toolbar">
+    <nav class="tabs">
+      {% for key,label in [('all','All loans'),('open','On loan'),('overdue','Overdue'),('returned','Returned')] %}
+        <a {% if key==status %}aria-current="page"{% endif %}
+           href="{{ url_for('admin_transactions',status=key) }}">{{ label }}</a>{% endfor %}
+    </nav>
+    {% if status=="overdue" and rows %}
+      <form action="{{ url_for('admin_send_overdue') }}"
+            method="post"
+            data-confirm="Email all overdue members who have an address?">
+        {{ csrf() }}<button class="btn light">Send reminders</button>
+      </form>
+    {% endif %}
+  </div>
+  <div class="table panel">
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Member</th>
+          <th>Borrowed</th>
+          <th>Due</th>
+          <th>Status</th>
+          <th>Returned</th>
+        </tr>
+      </thead>
+      <tbody>{% for t in rows %}<tr><td><strong>{{ t.title }}</strong></td><td>{{ t.student_username }}</td><td>{{ t.borrow_date }}</td><td>{{ t.return_date }}</td><td><span class="status {{'warn' if t.status in ['Overdue','Due soon']}}">{{ t.status }}</span></td><td>{{ t.returned_at.date() if t.returned_at else '—' }}</td></tr>
+      {% else %}<tr><td colspan="6">No matching loans.</td></tr>{% endfor %}</tbody></table></div>
 {% endblock %}

@@ -1,22 +1,38 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% from "ui.html" import post,source %}
+{% block title %}My books{% endblock %}
 {% block content %}
-<h2>My Borrowed Books</h2>
-<table class="table table-bordered">
-  <thead><tr><th>Title</th><th>Borrowed</th><th>Due</th><th>Actions</th></tr></thead>
-  <tbody>
-    {% for t in books %}
-      <tr>
-        <td>{{ t.title }}</td>
-        <td>{{ t.borrow_date }}</td>
-        <td>{{ t.return_date }}</td>
-        <td>
-          {% if t.pdf_file %}
-            <a class="btn btn-sm btn-info" href="{{ url_for('download_pdf', filename=t.pdf_file) }}">Read / Download</a>
-          {% endif %}
-          <a class="btn btn-sm btn-warning" href="{{ url_for('return_book', book_id=t.book_id) }}">Return</a>
-        </td>
-      </tr>
-    {% endfor %}
-  </tbody>
-</table>
+  <div class="heading">
+    <h1>My books</h1>
+    <a href="{{ url_for('catalog') }}" class="btn light">Browse catalog</a>
+  </div>
+  {% set current = loans|rejectattr('is_returned')|list %}
+  {% for t in current %}
+    <article class="loan panel">
+      <div>
+        <span class="status {{ 'warn' if t.status!='On loan' }}">{{ t.status }}</span>
+        <h3>{{ t.title }}</h3>
+        <p>{{ t.author }} &nbsp; · &nbsp; Due {{ t.return_date.strftime("%d %b %Y") }}{{ ' · Renewed' if t.renewed }}</p>
+        {{ source(t) }}
+      </div>
+      <div class="actions">
+        {% if t.has_pdf %}<a class="btn"
+                             href="{{ url_for('download_pdf',book_id=t.book_id) }}">Download PDF</a>{% endif %}
+        {% if not t.renewed and t.status!="Overdue" %}{{ post(url_for('loan',book_id=t.book_id,action='renew'),'Renew 7 days','btn light') }}{% endif %}
+        {{ post(url_for('loan',book_id=t.book_id,action='return'),'Return book') }}
+      </div>
+    </article>
+{% else %}<div class="panel empty"><h2>No active loans</h2><p>Borrow a book from the catalog to see its due date here.</p></div>{% endfor %}
+{% if current|length < loans|length %}
+  <h2 class="sub">Reading history</h2>
+  <div class="panel table">
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Borrowed</th>
+          <th>Returned</th>
+        </tr>
+      </thead>
+      <tbody>{% for t in loans if t.is_returned %}<tr><td>{{ t.title }}</td><td>{{ t.borrow_date }}</td><td>{{ t.returned_at.date() if t.returned_at else 'Date unavailable' }}</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
 {% endblock %}

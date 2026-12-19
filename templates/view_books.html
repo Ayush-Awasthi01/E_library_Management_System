@@ -1,56 +1,78 @@
 {% extends "base.html" %}
+{% from 'ui.html' import art, badge, bookmark, icon %}
+{% block title %}{{ 'Saved' if saved else 'Catalog' }}{% endblock %}
 {% block content %}
-<h2>Catalog</h2>
-
-<form method="post" class="row g-2 mb-3">
-  <div class="col-md-4"><input class="form-control" name="keyword" placeholder="Search by title or author" value="{{ keyword or '' }}"></div>
-  <div class="col-md-3">
-    <select class="form-select" name="category">
-      <option value="">All categories</option>
-      {% for c in categories %}
-        <option value="{{ c }}" {% if c==category %}selected{% endif %}>{{ c }}</option>
+  {% set q = request.args.get('keyword','') %}
+  {% set cat = request.args.get('category','') %}
+  {% set only = request.args.get('only_available') in ['1','on'] %}
+  {% set sort = request.args.get('sort','') %}
+  <form method="get" action="{{ url_for(request.endpoint) }}" id="filters">
+    <section class="hero">
+      <div>
+        <div class="eyebrow">{{ 'YOUR READING LIST' if saved else 'EXPLORE THE LIBRARY' }}</div>
+        <h1>{{ 'Saved for later' if saved else 'Find your next read' }}<em>.</em></h1>
+        <div class="search">
+          {{ icon('search', 21) }}<input name="keyword"
+                                        type="search"
+                                        aria-label="Search books"
+                                        placeholder="Search by title, author or ISBN"
+                                        maxlength="150"
+                                        value="{{ q }}"><button class="btn gold">Search</button>
+        </div>
+      </div>
+      <img src="{{ url_for('static',filename='shelf.svg') }}" alt="">
+    </section>
+    <div class="toolbar">
+      <div class="row">
+        <h2>{{ 'Saved books' if saved else 'Book catalog' }}</h2>
+        <span class="count">{{ total }}</span>
+      </div>
+      <div class="filters">
+        <label class="check"><input type="checkbox"
+                                    name="only_available"
+                                    value="1"
+                                    {% if only %}checked{% endif %}> Available only</label>
+        <select name="category" aria-label="Category">
+          <option value="">All categories</option>
+          {% for c in categories %}<option {% if c==cat %}selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select>
+        <select name="sort" aria-label="Sort books">
+          {% for key,label in [('','Featured'),('new','Newest first'),('title','Title A–Z'),('author','Author A–Z')] %}<option value="{{ key }}" {% if key==sort %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <noscript>
+          <button class="btn">Apply</button>
+        </noscript>
+      </div>
+    </div>
+  </form>
+  {% if q or cat or only %}<p class="results">Showing {{ total }} result{{ '' if total==1 else 's' }}{% if q %} for “{{ q }}”{% endif %} &nbsp; <a class="text-link" href="{{ url_for(request.endpoint) }}">Clear filters</a></p>{% endif %}
+  <div class="grid">
+    {% for b in items %}
+      <article class="card">
+        <a href="{{ url_for('detail',book_id=b.id) }}" class="card-link">
+          <div class="display paper-{{ (b.id-1)%8 }}">{{ art(b) }}</div>
+          <div class="info">
+            <div class="tags"><span>{{ b.category or 'General' }}</span>{{ badge(b) }}</div>
+            <h3>{{ b.title }}</h3>
+            <p>{{ b.author }}</p>
+          </div>
+        </a>
+        {{ bookmark(b) }}
+      </article>
+    {% else %}
+      <div class="empty panel">
+        <h2>{{ 'Your reading list is empty' if saved and not (cat or q or only) else 'No books found' }}</h2>
+        <p>{{ 'Use the bookmark on a book to save it here.' if saved else 'Try a different title or category.' }}</p>
+        <a class="btn" href="{{ url_for('catalog') }}">Browse catalog</a>
+      </div>
+    {% endfor %}
+  </div>
+  {% if pages>1 %}
+    <div class="pages">
+      {% for num in range([1,page-2]|max,[page+2,pages]|min + 1) %}
+        <a {% if num==page %}aria-current="page"{% endif %}
+           href="{{ url_for(request.endpoint,page=num,keyword=q,category=cat,only_available='1' if only else '',sort=sort) }}">{{ num }}</a>
       {% endfor %}
-    </select>
-  </div>
-  <div class="col-md-2">
-    <div class="form-check">
-      <input class="form-check-input" name="only_available" type="checkbox" {% if only_available %}checked{% endif %}>
-      <label class="form-check-label">Available only</label>
     </div>
-  </div>
-  <div class="col-md-3"><button class="btn btn-primary">Search/Filter</button></div>
-</form>
-
-<div class="row">
-  {% for b in books %}
-  <div class="col-md-4 mb-3">
-    <div class="card h-100">
-      {% if b.cover_image %}
-      <img src="{{ url_for('static', filename='uploads/covers/' ~ b.cover_image) }}" class="card-img-top" style="height:200px; object-fit:cover;">
-      {% endif %}
-      <div class="card-body">
-        <h5 class="card-title">{{ b.title }}</h5>
-        <p class="card-text"><strong>Author:</strong> {{ b.author }}</p>
-        <p class="card-text"><strong>Category:</strong> {{ b.category or '—' }}</p>
-        <p class="card-text">{{ b.description[:120] }}{% if b.description and b.description|length>120 %}...{% endif %}</p>
-      </div>
-      <div class="card-footer d-flex justify-content-between">
-        {% if session.get('user_type')=='Student' %}
-          {% if b.is_available %}
-            <a class="btn btn-success btn-sm" href="{{ url_for('borrow', book_id=b.id) }}">Borrow</a>
-          {% else %}
-            <span class="badge bg-secondary">Not available</span>
-          {% endif %}
-        {% endif %}
-        {% if b.pdf_file %}
-          <a class="btn btn-outline-primary btn-sm" href="{{ url_for('download_pdf', filename=b.pdf_file) }}">PDF</a>
-        {% endif %}
-        {% if session.get('user_type')=='Admin' %}
-          <a class="btn btn-sm btn-info" href="{{ url_for('admin_edit_book', book_id=b.id) }}">Edit</a>
-        {% endif %}
-      </div>
-    </div>
-  </div>
-  {% endfor %}
-</div>
+  {% endif %}
 {% endblock %}
