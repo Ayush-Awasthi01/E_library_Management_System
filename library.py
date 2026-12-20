@@ -20,10 +20,12 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 
 import admin
 import auth
+import guard
 from config import settings
 from dao import book_dao as books
-from dao.db import close_db, db
+from dao.db import close_db, db, finish
 from dao.transaction_dao import circulation, transactions
+from sessions import ServerSessions
 
 
 def create_app(overrides=None):
@@ -35,9 +37,12 @@ def create_app(overrides=None):
             "Configure DATABASE_URL and a random SECRET_KEY of at least 32 characters."
         )
     app.teardown_appcontext(close_db)
-    CSRFProtect(app)
+    app.session_interface = ServerSessions()
     auth.init_app(app)
     admin.init_app(app)
+    guard.install(app)
+    CSRFProtect(app)
+    app.after_request(finish)
 
     @app.after_request
     def response_headers(response):
@@ -45,7 +50,7 @@ def create_app(overrides=None):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "same-origin"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+            "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
         )
         if request.endpoint not in ("static", "cover"):
             response.headers["Cache-Control"] = "private, no-store"
@@ -53,9 +58,9 @@ def create_app(overrides=None):
 
     @app.errorhandler(psycopg.Error)
     def unavailable(exc):
-        app.logger.error("Database request failed (%s)", type(exc).__name__)
+        g.storage_error = True
         if request.path.startswith("/api/") or request.path == "/healthz":
-            return jsonify(status="unavailable"), 503
+            return jsonify(status="unavailable", request_id=g.request_id), 503
         return render_template(
             "message.html",
             title="Library temporarily offline",

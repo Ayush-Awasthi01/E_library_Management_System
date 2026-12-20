@@ -22,7 +22,7 @@ def test_existing_render_start_command(sandbox, monkeypatch):
         assert c.get("/healthz").status_code == 200
         assert c.get("/api/v1/books").json["total"] == 12
         login = c.post("/login", data={"username": "admin", "password": password})
-        assert login.location == "/admin" and "Secure" in login.headers["Set-Cookie"]
+        assert login.location == "/mfa" and "Secure" in login.headers["Set-Cookie"]
         # Credentials used for the first deploy need not be available on a restart.
         monkeypatch.delenv("ADMIN_BCRYPT", raising=False)
         monkeypatch.delenv("SEED_BOOKS", raising=False)

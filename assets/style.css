@@ -1060,6 +1060,22 @@ footer span:first-child {
     font-size: 13px;
   }
 }
+.auth-qr {
+  display: block;
+  width: min(100%, 260px);
+  height: auto;
+  margin: 12px auto;
+}
+.auth .fields, .manual-key, .recovery-codes {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.recovery-codes {
+  padding: 1rem 1.5rem;
+  font-size: 1rem;
+  line-height: 1.8;
+  background: #f2f6f5;
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}<div class="empty panel"><h2>{{ title }}</h2><p>{{ description }}</p>
+  <p><small>Request ID {{ g.request_id }}</small></p>
   <a class="btn" href="{{ url_for('catalog') }}">Go to catalog</a></div>{% endblock %}

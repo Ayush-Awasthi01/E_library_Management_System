@@ -28,3 +28,15 @@ jobs:
       - run: python -m ruff check .
       - run: python -m ruff format --check .
       - run: python -m pytest -q
+      - name: Exercise production server and browser
+        run: |
+          set -eu
+          export DATABASE_URL="$TEST_DATABASE_URL"
+          export SECRET_KEY="$(python -c 'import secrets;print(secrets.token_urlsafe(48))')"
+          export LIBRARY_MFA_KEY="$(python -c 'from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())')"
+          python init_db.py --seed
+          gunicorn app:app --bind 127.0.0.1:8500 --timeout 60 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          npm ci --ignore-scripts --no-audit --no-fund --prefix tests/browser
+          node tests/browser/check.cjs

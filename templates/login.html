@@ -16,6 +16,8 @@
                      required
                      autocomplete="current-password">
     </label>
+    <label class="check"><input type="checkbox" name="enroll" value="1"> Set up an authenticator for my student account</label>
+    <small>Administrators must verify with an authenticator.</small>
     <button class="btn">Sign in {{ icon("arrow") }}</button>
   </form>
   <p>New here? <a class="text-link" href="{{ url_for('register') }}">Join the library</a></p>

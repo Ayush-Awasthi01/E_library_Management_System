@@ -1,6 +1,10 @@
 import re
 
 import bcrypt
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
+
+hasher = PasswordHasher(time_cost=3, memory_cost=32768, parallelism=1)
 
 USERNAME = re.compile(r"[a-zA-Z0-9_.-]{3,50}")
 
@@ -8,7 +12,7 @@ USERNAME = re.compile(r"[a-zA-Z0-9_.-]{3,50}")
 def hash_password(password):
     if len(password) < 10 or len(password.encode()) > 72 or not password.strip():
         raise ValueError("Use at least 10 characters and no more than 72 bytes for your password.")
-    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+    return hasher.hash(password)
 
 
 def check_password(password, hashed):
@@ -16,8 +20,10 @@ def check_password(password, hashed):
     if not password or len(password.encode()) > 72 or not hashed:
         return False
     try:
+        if hashed.startswith("$argon2id$"):
+            return hasher.verify(hashed, password)
         return bcrypt.checkpw(password.encode(), hashed.encode())
-    except ValueError:
+    except (ValueError, InvalidHashError, VerificationError):
         return False
 
 
@@ -43,8 +49,13 @@ def set_password(conn, username, password, *, admin=False):
 
 def set_password_hash(conn, username, hashed, *, admin=False):
     """Install a bcrypt verifier created locally by the library owner."""
-    if not re.fullmatch(r"\$2b\$12\$[./A-Za-z0-9]{53}", hashed):
-        raise ValueError("Expected a bcrypt verifier with cost 12.")
+    if not (
+        re.fullmatch(r"\$2b\$12\$[./A-Za-z0-9]{53}", hashed)
+        or re.fullmatch(
+            r"\$argon2id\$v=19\$m=32768,t=3,p=1\$[a-zA-Z0-9+/]{22}\$[a-zA-Z0-9+/]{43}", hashed
+        )
+    ):
+        raise ValueError("Expected a supported password verifier.")
     with conn.transaction():
         row = conn.execute(
             "SELECT user_type FROM users WHERE username=%s FOR UPDATE", (username,)
@@ -80,7 +91,7 @@ def authenticate(conn, username, password, key):
     ).fetchone()
     if counter["attempts"] > 10:
         raise ValueError("Too many attempts. Try again in 10 minutes.")
-    user = conn.execute("SELECT * FROM users WHERE username=%s AND active", (username,)).fetchone()
+    user = conn.execute("SELECT * FROM library_login(%s)", (username,)).fetchone()
     if user and check_password(password, user.pop("password")):
         conn.execute(
             "DELETE FROM login_attempts WHERE client_key=%s OR started_at < now()-interval '1 day'",

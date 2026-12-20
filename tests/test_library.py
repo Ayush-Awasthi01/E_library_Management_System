@@ -3,6 +3,8 @@ from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from threading import Barrier
 
+import pikepdf
+import pyotp
 import pytest
 from PIL import Image
 
@@ -11,6 +13,7 @@ from dao.transaction_dao import circulation
 from dao.user_dao import check_password, set_password
 from init_db import bootstrap, migrate, seed
 from library import create_app
+from second_factor import vault
 
 
 def test_catalog_api(app, conn):
@@ -49,6 +52,8 @@ def test_signup_and_duplicate(app, accounts, conn):
         "email": "A@example.com",
         "user_type": "Admin",
     }
+    assert client.post("/register", data=form).status_code == 400
+    form.pop("user_type")
     assert client.post("/register", data=form).location == "/login"
     assert "already registered" in client.post("/register", data=form).text
     assert (
@@ -57,6 +62,7 @@ def test_signup_and_duplicate(app, accounts, conn):
         ]
         == "Student"
     )
+    form.pop("email")
     assert client.post("/login", data=form).location == "/catalog"
     assert client.get("/admin").status_code == 403
 
@@ -126,7 +132,11 @@ def test_edit_files_download_then_return(login, conn):
     image = BytesIO()
     Image.new("RGB", (25, 25)).save(image, "PNG")
     image.seek(0)
-    pdf = b"%PDF-1.4\n%%EOF"
+    stream = BytesIO()
+    with pikepdf.Pdf.new() as sample:
+        sample.add_blank_page()
+        sample.save(stream)
+    pdf = stream.getvalue()
     response = admin.post(
         "/admin/add",
         data={**data, "cover_image": (image, "cover.png"), "pdf_file": (BytesIO(pdf), "read.pdf")},
@@ -178,15 +188,23 @@ def test_history_preserved_and_sessions_revoked(login, conn):
     assert conn.execute("SELECT count(*) AS n FROM transactions").fetchone()["n"] == 1
 
 
-def test_change_password_and_revoke_sessions(login, accounts):
+def test_change_password_and_revoke_sessions(login, accounts, app, conn):
     first, other = login(), login()
+    key = pyotp.random_base32()
+    with app.app_context():
+        conn.execute(
+            "UPDATE users SET mfa_key=%s WHERE username='reader'", (vault().encrypt(key.encode()),)
+        )
     new = accounts[0] + "X"
     assert (
-        first.post("/account", data=dict(current=accounts[0], password=new, confirm=new)).location
+        first.post(
+            "/account",
+            data=dict(current=accounts[0], password=new, confirm=new, code=pyotp.TOTP(key).now()),
+        ).location
         == "/login"
     )
     assert other.get("/mybooks").location == "/login"
-    assert other.post("/login", data={"username": "reader", "password": new}).location == "/catalog"
+    assert other.post("/login", data={"username": "reader", "password": new}).location == "/mfa"
 
 
 def test_reset_legacy_password(conn, accounts):

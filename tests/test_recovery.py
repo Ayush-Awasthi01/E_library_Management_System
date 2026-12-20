@@ -31,12 +31,16 @@ def test_throttle_recovers_without_blocking_other_users(app, accounts, conn):
             client.post("/login", data={"username": "absent", "password": "unused"}).status_code
             == 200
         )
-    assert client.post("/login", data={"username": "absent"}).status_code == 429
+    assert (
+        client.post("/login", data={"username": "absent", "password": "unused"}).status_code == 429
+    )
     conn.execute("UPDATE login_attempts SET started_at=now()-interval '11 minutes'")
-    assert client.post("/login", data={"username": "absent"}).status_code == 200
+    assert (
+        client.post("/login", data={"username": "absent", "password": "unused"}).status_code == 200
+    )
     assert (
         client.post("/login", data={"username": "admin", "password": accounts[0]}).location
-        == "/admin"
+        == "/mfa"
     )
 
 
@@ -51,5 +55,5 @@ def test_owner_reset_for_existing_admin(login, app, conn):
         app.test_client()
         .post("/login", data={"username": "admin", "password": new_secret})
         .location
-        == "/admin"
+        == "/mfa"
     )

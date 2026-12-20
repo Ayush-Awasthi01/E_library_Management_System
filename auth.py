@@ -5,7 +5,8 @@ from flask import abort, flash, g, redirect, render_template, request, session, 
 from psycopg.errors import UniqueViolation
 
 from dao import user_dao as users
-from dao.db import db
+from dao.db import backend, db
+from second_factor import begin, challenge, signed_in, step_up
 
 
 def role(required=None):
@@ -24,21 +25,28 @@ def role(required=None):
 
 
 def init_app(app):
+    app.add_url_rule("/mfa", "mfa", challenge, methods=["GET", "POST"])
+
     @app.before_request
     def load_user():
         g.user = None
-        if "username" not in session or request.endpoint in (
-            "static",
-            "health",
-            "api_books",
-            "cover",
+        if (
+            g.get("storage_error")
+            or "username" not in session
+            or request.endpoint
+            in (
+                "static",
+                "health",
+                "live",
+                "cover",
+            )
         ):
             return
         g.user = (
-            db()
+            backend()
             .execute(
-                """SELECT username,email,user_type,session_version FROM users
-                    WHERE username=%s AND active AND session_version=%s""",
+                """SELECT username,email,user_type,session_version,mfa_key IS NOT NULL AS enrolled
+                   FROM library_login(%s) WHERE session_version=%s""",
                 (session["username"], session.get("version")),
             )
             .fetchone()
@@ -73,21 +81,16 @@ def init_app(app):
             username = request.form.get("username", "").strip()[:50]
             key = sha256(f"{request.remote_addr}|{username}".encode()).hexdigest()
             try:
-                user = users.authenticate(db(), username, request.form.get("password", ""), key)
+                user = users.authenticate(
+                    backend(), username, request.form.get("password", ""), key
+                )
             except ValueError as exc:
                 flash(str(exc), "danger")
                 return render_template("login.html"), 429
             if user:
-                session.clear()
-                session.permanent = True
-                session.update(
-                    username=user["username"],
-                    user_type=user["user_type"],
-                    version=user["session_version"],
-                )
-                return redirect(
-                    url_for("admin_dashboard" if user["user_type"] == "Admin" else "catalog")
-                )
+                if user["user_type"] == "Admin" or user["mfa_key"] or request.form.get("enroll"):
+                    return begin(user)
+                return signed_in(user)
             flash(
                 "Sign-in failed. Check your details or ask the library administrator for a reset.",
                 "danger",
@@ -105,7 +108,10 @@ def init_app(app):
         if request.method == "POST":
             current = (
                 db()
-                .execute("SELECT password FROM users WHERE username=%s", (g.user["username"],))
+                .execute(
+                    "SELECT username,password,mfa_key,mfa_step,session_version FROM users WHERE username=%s FOR UPDATE",
+                    (g.user["username"],),
+                )
                 .fetchone()
             )
             try:
@@ -114,6 +120,8 @@ def init_app(app):
                 new = request.form.get("password", "")
                 if new != request.form.get("confirm") or new == request.form.get("current"):
                     raise ValueError("Choose a different password and enter it twice.")
+                if not step_up(db(), current, request.form["code"].strip()):
+                    raise ValueError("Enter a new code from your authenticator.")
                 users.set_password(db(), g.user["username"], new)
             except ValueError as exc:
                 flash(str(exc), "danger")

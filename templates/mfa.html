@@ -1,0 +1,19 @@
+{% extends "form.html" %}
+{% set heading = "Set up your authenticator" if manual else "Verify your sign-in" %}
+{% block fields %}
+  {% if manual %}
+    <p>Scan this QR code in your authenticator app. Keep the setup key private.</p>
+    <img class="auth-qr" src="data:image/png;base64,{{ qr }}" alt="Authenticator QR code. A manual setup key is available below.">
+    <details><summary>Enter a setup key instead</summary><code class="manual-key">{{ manual }}</code></details>
+  {% else %}
+    <p>Use a current code from your authenticator. If you lost your device, use a recovery code to set up a replacement.</p>
+  {% endif %}
+  <form method="post" class="stack">
+    {{ csrf() }}
+    <label>{{ 'Six-digit code' if manual else 'Authenticator or recovery code' }}
+      <input required name="code" autocomplete="one-time-code" maxlength="32" {% if manual %}inputmode="numeric"{% endif %}>
+    </label>
+    <button class="btn">Verify and continue</button>
+  </form>
+  <a class="text-link" href="{{ url_for('login') }}">Back to sign in</a>
+{% endblock %}

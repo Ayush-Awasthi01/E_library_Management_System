@@ -1,7 +1,9 @@
 import os
 import secrets
+import time
 from uuid import uuid4
 
+import pyotp
 import pytest
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
@@ -10,6 +12,7 @@ from dao.db import connect
 from dao.user_dao import hash_password
 from init_db import migrate, seed
 from library import create_app
+from second_factor import vault
 
 
 @pytest.fixture(scope="session")
@@ -64,7 +67,24 @@ def login(app, accounts):
     def sign_in(name="reader"):
         client = app.test_client()
         response = client.post("/login", data={"username": name, "password": accounts[0]})
-        assert response.location == ("/admin" if name == "admin" else "/catalog")
+        if response.location == "/mfa":
+            with client.session_transaction() as state:
+                setup = state.get("setup")
+            if setup:
+                with app.app_context():
+                    secret = vault().decrypt(setup.encode()).decode()
+                app.config.setdefault("TEST_FACTORS", {})[name] = secret
+                code = pyotp.TOTP(secret).now()
+            else:
+                secret = app.config["TEST_FACTORS"][name]
+                code = pyotp.TOTP(secret).at(time.time() + 30)
+            step = client.post("/mfa", data={"code": code})
+            assert b"Save your recovery codes" in step.data or step.location in (
+                "/admin",
+                "/catalog",
+            )
+        else:
+            assert response.location == "/catalog" and name != "admin"
         return client
 
     return sign_in

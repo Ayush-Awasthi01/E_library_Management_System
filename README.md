@@ -1,5 +1,7 @@
 # E-Library
 
+Administrators sign in with their existing password, then scan the setup QR in an authenticator app and save eight recovery codes. Each code is shown once. Enter a recovery code at the sign-in challenge to enroll a replacement device. Students select authenticator setup at sign-in before changing passwords. [Deployment and recovery notes](OPERATIONS.md) describe the required environment and release checks.
+
 A Flask and PostgreSQL library for discovering books, managing loans and controlling access to digital copies.
 
 [Hosting and recovery guide](DEPLOY.md) · [PostgreSQL integration tests](tests/test_library.py) · [CI workflow](.github/workflows/ci.yml)

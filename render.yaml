@@ -11,6 +11,8 @@ services:
         sync: false
       - key: SECRET_KEY
         generateValue: true
+      - key: LIBRARY_MFA_KEY
+        sync: false
       - key: ADMIN_PASSWORD
         sync: false
       - key: SEED_BOOKS

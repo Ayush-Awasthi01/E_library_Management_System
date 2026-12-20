@@ -1,0 +1,10 @@
+{% extends "form.html" %}
+{% set heading = "Save your recovery codes" %}
+{% block fields %}
+  <p>Your authenticator is connected. Store these eight one-time codes in a password manager. They will only appear here once.</p>
+  <ul class="recovery-codes">
+    {% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}
+  </ul>
+  <p>Using a recovery code lets you replace your authenticator and issues a fresh set of codes.</p>
+  <a class="btn" href="{{ url_for('admin_dashboard' if session.user_type=='Admin' else 'catalog') }}">I’ve saved my codes</a>
+{% endblock %}

@@ -1,5 +1,7 @@
 from io import BytesIO
+from pathlib import Path
 
+import pikepdf
 from PIL import Image, UnidentifiedImageError
 
 BOOK_FIELDS = """b.id,b.title,b.author,b.isbn,b.category,b.description,b.source_url,b.archived,
@@ -98,6 +100,16 @@ def load_cover(upload):
         raise ValueError("Cover must be 2 MB or smaller.")
     try:
         with Image.open(BytesIO(data), formats=["JPEG", "PNG", "WEBP", "GIF"]) as img:
+            expected = {
+                "PNG": (".png",),
+                "JPEG": (".jpg", ".jpeg"),
+                "GIF": (".gif",),
+                "WEBP": (".webp",),
+            }
+            if Path(upload.filename).suffix.lower() not in expected[
+                img.format
+            ] or upload.mimetype != Image.MIME.get(img.format):
+                raise ValueError("The cover name and image type must match.")
             if img.width * img.height > 12_000_000:
                 raise ValueError("Cover resolution is too high.")
             img.thumbnail((900, 1350))
@@ -114,10 +126,57 @@ def load_pdf(upload):
     data = upload.read(10 * 1024 * 1024 + 1)
     if (
         len(data) > 10 * 1024 * 1024
+        or not upload.filename.lower().endswith(".pdf")
+        or upload.mimetype != "application/pdf"
         or not data.startswith(b"%PDF-")
         or b"%%EOF" not in data[-1024:]
     ):
         raise ValueError("Choose a PDF up to 10 MB with a valid header and end marker.")
+    try:
+        with pikepdf.open(
+            BytesIO(data), attempt_recovery=False, suppress_warnings=True
+        ) as document:
+            if (
+                document.is_encrypted
+                or not 1 <= len(document.pages) <= 2000
+                or len(document.objects) > 60000
+            ):
+                raise ValueError
+            forbidden = {
+                "/AA",
+                "/OpenAction",
+                "/JS",
+                "/JavaScript",
+                "/EmbeddedFiles",
+                "/EF",
+                "/XFA",
+                "/RichMediaContent",
+                "/AcroForm",
+            }
+            for obj in document.objects:
+                if isinstance(obj, (pikepdf.Dictionary, pikepdf.Stream)):
+                    if forbidden.intersection(obj.keys()) or str(obj.get("/S", "")) in {
+                        "/Launch",
+                        "/JavaScript",
+                        "/SubmitForm",
+                        "/ImportData",
+                        "/GoToR",
+                        "/Rendition",
+                    }:
+                        raise ValueError
+            if document.get_warnings():
+                raise ValueError
+    except (
+        pikepdf.PdfError,
+        pikepdf.PasswordError,
+        ValueError,
+        RuntimeError,
+        TypeError,
+        OverflowError,
+    ) as exc:
+        raise ValueError(
+            "Choose a valid, unencrypted reading PDF without active content or attachments."
+        ) from exc
     return data
 
 
